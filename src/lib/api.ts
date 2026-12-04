@@ -65,6 +65,48 @@ export interface BudgetStatus {
   totalSpent: number;
 }
 
+/** เอกสารส่งออก money-app/export@1 — จำนวนเป็นสตางค์ หมวดอ้างทั้งชื่อและรหัส */
+export interface ExportCategory {
+  id: string;
+  name: string;
+  kind: Kind;
+  icon: string;
+  keywords: string;
+  sort: number;
+}
+
+export interface ExportTransaction {
+  id: string;
+  kind: Kind;
+  amountSatang: number;
+  categoryId: string | null;
+  categoryName: string | null;
+  note: string;
+  occurredOn: string;
+  source: "web" | "claude";
+  createdAt: string;
+  updatedAt: string;
+  deletedAt: string | null;
+}
+
+export interface ExportBudget {
+  id: string;
+  categoryId: string;
+  categoryName: string;
+  amountSatang: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ExportDocument {
+  schema: "money-app/export@1";
+  exportedAt: string;
+  user: { id: string; email: string };
+  categories: ExportCategory[];
+  transactions: ExportTransaction[];
+  budgets: ExportBudget[];
+}
+
 export class ApiError extends Error {
   constructor(public status: number, message: string) {
     super(message);
