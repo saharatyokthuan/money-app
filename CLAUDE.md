@@ -50,6 +50,6 @@ Claude  ─► /mcp (OAuth bearer token) ─────────────
 ## Deployment notes
 
 - Production is Cloudflare account `d00e93910ed786c19396effd08796cfb`. `wrangler.jsonc` sets that `account_id`, worker name `money-app`, and D1 `database_id` `898aafe4-1aff-4b04-86de-7c85eea4102d`. `npm run deploy` updates that worker. Migrations `0001`–`0003` are already recorded in `d1_migrations` on that database; do not apply them again.
-- KV binding `OAUTH_KV` still has id `1116e2a1e5994de9a4063574ead78961` from the previous account. The new account has no KV namespaces. The web app and the daily cron use D1 only. MCP OAuth (`/mcp`, `/oauth/*`) requires `OAUTH_KV`, and `wrangler deploy` to the new account fails while this id is not a namespace there. Do not invent a replacement id. The binding names `DB` and `OAUTH_KV` are required by the code.
+- KV binding `OAUTH_KV` is namespace `money-app-OAUTH_KV`, id `0e9821ae62fe4d9abc8a28cca2fd7e35`, in that same account. MCP OAuth (`/mcp`, `/oauth/*`) stores grants there. The binding names `DB` and `OAUTH_KV` are required by the code.
 - `.dev.vars` (optional `PUBLIC_URL`) is gitignored. `.dev.vars.example` is the template.
 - Claude can't reach localhost, so the MCP connector only works against the deployed URL (`https://<domain>/mcp`).

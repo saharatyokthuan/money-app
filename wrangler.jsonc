@@ -23,9 +23,9 @@
   "kv_namespaces": [
     {
       // ใช้เก็บข้อมูล OAuth ของ connector (ชื่อ binding ต้องเป็น OAUTH_KV)
-      // id นี้เป็นของบัญชีเก่า บัญชีใหม่ยังไม่มี KV namespace อย่าใส่ id ที่สมมติขึ้น
+      // namespace money-app-OAUTH_KV ในบัญชี d00e93910ed786c19396effd08796cfb
       "binding": "OAUTH_KV",
-      "id": "1116e2a1e5994de9a4063574ead78961"
+      "id": "0e9821ae62fe4d9abc8a28cca2fd7e35"
     }
   ],
   "observability": { "enabled": true },

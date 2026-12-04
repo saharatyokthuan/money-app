@@ -42,7 +42,7 @@ npm run preview               # build แล้วรันที่ http://loca
 
 โปรดักชันอยู่บัญชี `d00e93910ed786c19396effd08796cfb` worker ชื่อ `money-app` และ D1 id อยู่ใน `wrangler.jsonc` แล้ว migration `0001`–`0003` ถูกใช้และบันทึกใน `d1_migrations` แล้ว **อย่ารัน `npm run db:migrate:remote` ซ้ำบนฐานนี้**
 
-บัญชีนี้ยังไม่มี KV binding `OAUTH_KV` ยังชี้ไปที่ namespace `1116e2a1e5994de9a4063574ead78961` ของบัญชีเก่า `wrangler deploy` ไปบัญชีใหม่จะไม่ผ่านจนกว่าจะสร้าง namespace ในบัญชีนี้แล้วใส่ id จริง หน้าเว็บกับ cron ใช้แค่ D1 การเชื่อม Claude ที่ `/mcp` ต้องมี KV
+KV ของ OAuth คือ namespace `money-app-OAUTH_KV` id `0e9821ae62fe4d9abc8a28cca2fd7e35` ผูกชื่อ `OAUTH_KV` หน้าเว็บกับ cron ใช้ D1 การเชื่อม Claude ที่ `/mcp` ใช้ KV นี้
 
 1. ล็อกอินบัญชีนี้: `npx wrangler login`
 2. ถ้าจะตั้งบัญชีใหม่ทั้งก้อน สร้างฐานข้อมูลและ KV แล้วนำ id ที่ได้ไปใส่ใน `wrangler.jsonc`
