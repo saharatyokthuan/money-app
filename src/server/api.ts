@@ -26,6 +26,7 @@ import {
   updateTransaction,
 } from "./services/transactions";
 import { getBudgetStatus, removeBudget, setBudget } from "./services/budgets";
+import { exportUserData } from "./services/export";
 
 const PERIODS = ["today", "this_week", "this_month", "last_month", "this_year", "last_7_days", "last_30_days"];
 
@@ -128,6 +129,14 @@ export async function handleApi(request: Request, db: Db): Promise<Response> {
 
     if (path === "/api/categories" && method === "GET") {
       return json(await listCategories(db, userId));
+    }
+
+    // ไฟล์สำรองทั้งก้อน (หมวด รายการรวมที่ลบแล้ว งบ) — ดาวน์โหลด ไม่แคช
+    if (path === "/api/export" && method === "GET") {
+      const doc = await exportUserData(db, userId);
+      return json(doc, 200, {
+        "Content-Disposition": `attachment; filename="money-export-${todayInBangkok()}.json"`,
+      });
     }
 
     if (path === "/api/summary" && method === "GET") {

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { ChartPie, LogOut, PenLine, PiggyBank, Wallet } from "lucide-react";
+import { ChartPie, LogOut, PenLine, PiggyBank, Settings, Wallet } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -12,6 +12,7 @@ const NAV = [
   { href: "/", label: "จด", icon: PenLine },
   { href: "/summary", label: "สรุป", icon: ChartPie },
   { href: "/budgets", label: "งบ", icon: PiggyBank },
+  { href: "/settings", label: "ตั้งค่า", icon: Settings },
 ];
 
 export function AppShell({ children }: { children: React.ReactNode }) {
