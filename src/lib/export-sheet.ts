@@ -19,7 +19,8 @@ function kindLabel(kind: "income" | "expense"): string {
   return kind === "income" ? "รายรับ" : "รายจ่าย";
 }
 
-function sourceLabel(source: "web" | "claude"): string {
+function sourceLabel(source: "web" | "claude", recurringId: string | null): string {
+  if (recurringId) return "ประจำ";
   return source === "claude" ? "Claude" : "เว็บ";
 }
 
@@ -27,7 +28,7 @@ export function exportSheets(doc: ExportDocument): ExportSheet[] {
   return [
     {
       name: "รายการ",
-      headers: ["วันที่", "ประเภท", "หมวด", "บันทึก", "จำนวน (บาท)", "ที่มา", "สถานะ", "ลบเมื่อ"],
+      headers: ["วันที่", "ประเภท", "หมวด", "บันทึก", "จำนวน (บาท)", "ที่มา", "สถานะ", "ลบเมื่อ", "รหัสรายการประจำ"],
       amountColumn: 4,
       rows: doc.transactions.map((t) => [
         t.occurredOn,
@@ -35,9 +36,10 @@ export function exportSheets(doc: ExportDocument): ExportSheet[] {
         t.categoryName ?? "",
         t.note,
         baht(t.amountSatang),
-        sourceLabel(t.source),
+        sourceLabel(t.source, t.recurringId),
         t.deletedAt ? "ลบแล้ว" : "",
         t.deletedAt ?? "",
+        t.recurringId ?? "",
       ]),
     },
     {
@@ -50,6 +52,23 @@ export function exportSheets(doc: ExportDocument): ExportSheet[] {
       headers: ["หมวด", "จำนวน (บาท)"],
       amountColumn: 1,
       rows: doc.budgets.map((b) => [b.categoryName, baht(b.amountSatang)]),
+    },
+    {
+      name: "ประจำ",
+      headers: ["รหัส", "บันทึก", "ประเภท", "หมวด", "จำนวน (บาท)", "ทุกวันที่", "เดือนเริ่ม", "เดือนสิ้นสุด", "สถานะ", "สร้างล่าสุด"],
+      amountColumn: 4,
+      rows: doc.recurringRules.map((r) => [
+        r.id,
+        r.note,
+        kindLabel(r.kind),
+        r.categoryName ?? "",
+        baht(r.amountSatang),
+        r.dayOfMonth,
+        r.startMonth,
+        r.endMonth ?? "",
+        r.active ? "ใช้งาน" : "หยุด",
+        r.lastGeneratedMonth ?? "",
+      ]),
     },
   ];
 }

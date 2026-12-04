@@ -36,6 +36,8 @@ export interface Transaction {
   note: string;
   occurredOn: string;
   source: Source;
+  /** กฎรายการประจำที่สร้างแถวนี้ ไม่มี = จดเอง */
+  recurringId: string | null;
   createdAt: string;
   updatedAt: string;
   deletedAt: string | null;
@@ -51,13 +53,14 @@ interface TxRow {
   note: string;
   occurred_on: string;
   source: Source;
+  recurring_id: string | null;
   created_at: string;
   updated_at: string;
   deleted_at: string | null;
 }
 
 const SELECT_TX = `SELECT t.id, t.kind, t.amount_satang, t.category_id, c.name AS category_name, c.icon AS category_icon,
-  t.note, t.occurred_on, t.source, t.created_at, t.updated_at, t.deleted_at
+  t.note, t.occurred_on, t.source, t.recurring_id, t.created_at, t.updated_at, t.deleted_at
   FROM transactions t LEFT JOIN categories c ON c.id = t.category_id`;
 
 function toTx(r: TxRow): Transaction {
@@ -72,6 +75,7 @@ function toTx(r: TxRow): Transaction {
     note: r.note,
     occurredOn: r.occurred_on,
     source: r.source,
+    recurringId: r.recurring_id,
     createdAt: r.created_at,
     updatedAt: r.updated_at,
     deletedAt: r.deleted_at,

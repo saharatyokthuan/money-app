@@ -27,6 +27,13 @@ import {
 } from "./services/transactions";
 import { getBudgetStatus, removeBudget, setBudget } from "./services/budgets";
 import { exportUserData } from "./services/export";
+import {
+  createRecurringRule,
+  deleteRecurringRule,
+  generateDueForUser,
+  listRecurringRules,
+  updateRecurringRule,
+} from "./services/recurring";
 
 const PERIODS = ["today", "this_week", "this_month", "last_month", "this_year", "last_7_days", "last_30_days"];
 
@@ -70,6 +77,26 @@ const patchBody = z.object({
 });
 const month = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);
 const budgetBody = z.object({ category: z.string().min(1), amount: z.union([z.number(), z.string()]) });
+const dayOfMonth = z.number().int().min(1).max(31);
+const recurringBody = z.object({
+  kind,
+  amount: z.union([z.number(), z.string()]),
+  category: z.string().nullable().optional(),
+  note: z.string().max(200).optional(),
+  dayOfMonth,
+  startMonth: month,
+  endMonth: month.nullable().optional(),
+});
+const recurringPatch = z.object({
+  kind: kind.optional(),
+  amount: z.union([z.number(), z.string()]).optional(),
+  category: z.string().nullable().optional(),
+  note: z.string().max(200).optional(),
+  dayOfMonth: dayOfMonth.optional(),
+  startMonth: month.optional(),
+  endMonth: month.nullable().optional(),
+  active: z.boolean().optional(),
+});
 
 function toSatang(amount: number | string): number {
   const s = bahtToSatang(amount);
@@ -133,6 +160,7 @@ export async function handleApi(request: Request, db: Db): Promise<Response> {
 
     // ไฟล์สำรองทั้งก้อน (หมวด รายการรวมที่ลบแล้ว งบ) — ดาวน์โหลด ไม่แคช
     if (path === "/api/export" && method === "GET") {
+      await generateDueForUser(db, userId);
       const doc = await exportUserData(db, userId);
       return json(doc, 200, {
         "Content-Disposition": `attachment; filename="money-export-${todayInBangkok()}.json"`,
@@ -140,6 +168,7 @@ export async function handleApi(request: Request, db: Db): Promise<Response> {
     }
 
     if (path === "/api/summary" && method === "GET") {
+      await generateDueForUser(db, userId);
       const from = url.searchParams.get("from");
       const to = url.searchParams.get("to");
       const period = url.searchParams.get("period") ?? "this_month";
@@ -165,7 +194,48 @@ export async function handleApi(request: Request, db: Db): Promise<Response> {
       return json({ ok: true });
     }
 
+    // ---- รายการประจำ ----
+    // เปิดแอปแล้วเติมเดือนที่ขาด (ซ้ำได้ ไม่สร้างรายการซ้ำ)
+    if (path === "/api/recurring/catch-up" && method === "POST") {
+      return json(await generateDueForUser(db, userId));
+    }
+    if (path === "/api/recurring" && method === "GET") {
+      await generateDueForUser(db, userId);
+      return json(await listRecurringRules(db, userId));
+    }
+    if (path === "/api/recurring" && method === "POST") {
+      const body = recurringBody.safeParse(await readJson(request));
+      if (!body.success) return error(400, "ข้อมูลไม่ถูกต้อง");
+      const rule = await createRecurringRule(db, userId, {
+        kind: body.data.kind,
+        amountSatang: toSatang(body.data.amount),
+        category: body.data.category,
+        note: body.data.note,
+        dayOfMonth: body.data.dayOfMonth,
+        startMonth: body.data.startMonth,
+        endMonth: body.data.endMonth,
+      });
+      return json(rule, 201);
+    }
+    const recurringMatch = path.match(/^\/api\/recurring\/([^/]+)$/);
+    if (recurringMatch && method === "PATCH") {
+      const body = recurringPatch.safeParse(await readJson(request));
+      if (!body.success) return error(400, "ข้อมูลไม่ถูกต้อง");
+      const { amount, ...rest } = body.data;
+      return json(
+        await updateRecurringRule(db, userId, decodeURIComponent(recurringMatch[1]), {
+          ...rest,
+          amountSatang: amount === undefined ? undefined : toSatang(amount),
+        }),
+      );
+    }
+    if (recurringMatch && method === "DELETE") {
+      await deleteRecurringRule(db, userId, decodeURIComponent(recurringMatch[1]));
+      return json({ ok: true });
+    }
+
     if (path === "/api/transactions" && method === "GET") {
+      await generateDueForUser(db, userId);
       const p = url.searchParams;
       return json(
         await listTransactions(db, userId, {

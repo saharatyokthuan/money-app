@@ -5,6 +5,7 @@ import { createSession, registerOwner } from "../src/server/services/auth";
 import { exportUserData, EXPORT_SCHEMA, type ExportDocument } from "../src/server/services/export";
 import { addTransactions, deleteTransaction, listCategories } from "../src/server/services/transactions";
 import { setBudget } from "../src/server/services/budgets";
+import { createRecurringRule } from "../src/server/services/recurring";
 import { todayInBangkok } from "../src/server/thai-date";
 import type { Db } from "../src/server/db";
 
@@ -19,6 +20,7 @@ async function insertOtherUser(db: Db) {
   const categoryId = "22222222-2222-4222-8222-222222222222";
   const txId = "33333333-3333-4333-8333-333333333333";
   const budgetId = "44444444-4444-4444-8444-444444444444";
+  const ruleId = "55555555-5555-4555-8555-555555555555";
   const now = "2026-01-01T00:00:00.000Z";
   await db.batch([
     db
@@ -39,6 +41,13 @@ async function insertOtherUser(db: Db) {
          VALUES (?, ?, ?, ?, ?, ?)`,
       )
       .bind(budgetId, otherId, categoryId, 999999, now, now),
+    db
+      .prepare(
+        `INSERT INTO recurring_rules (
+           id, user_id, kind, amount_satang, category_id, note, day_of_month, start_month, end_month, active, created_at, updated_at
+         ) VALUES (?, ?, 'income', ?, NULL, 'กฎลับ', 25, '2026-01', NULL, 1, ?, ?)`,
+      )
+      .bind(ruleId, otherId, 424242, now, now),
   ]);
   return { otherId, categoryId };
 }
@@ -76,8 +85,10 @@ describe("ส่งออกข้อมูล", () => {
       categoryName: "เครื่องดื่ม/กาแฟ",
       occurredOn: "2026-10-05",
       source: "web",
+      recurringId: null,
       deletedAt: null,
     });
+    expect(doc.recurringRules).toEqual([]);
 
     expect(doc.budgets).toHaveLength(1);
     expect(doc.budgets[0]).toMatchObject({
@@ -152,6 +163,8 @@ describe("ส่งออกข้อมูล", () => {
     expect(doc.categories.map((c) => c.name)).not.toContain("ของคนอื่น");
     expect(doc.budgets).toHaveLength(0);
     expect(doc.transactions.some((t) => t.amountSatang === 123456)).toBe(false);
+    expect(doc.recurringRules).toEqual([]);
+    expect(raw).not.toContain("กฎลับ");
     expect(raw).not.toContain("ข้อมูลลับ");
     expect(raw).not.toContain("other@example.com");
     expect(raw).not.toContain(ownerSecret!.password_hash);
@@ -165,6 +178,8 @@ describe("ส่งออกข้อมูล", () => {
     expect(other.transactions.map((t) => t.note)).toEqual(["ข้อมูลลับ"]);
     expect(other.transactions[0]).toMatchObject({ amountSatang: 123456, categoryName: "ของคนอื่น" });
     expect(other.budgets[0]).toMatchObject({ amountSatang: 999999, categoryName: "ของคนอื่น" });
+    expect(other.recurringRules.map((r) => r.note)).toEqual(["กฎลับ"]);
+    expect(other.recurringRules[0]).toMatchObject({ amountSatang: 424242, active: true, dayOfMonth: 25 });
     expect(JSON.stringify(other)).not.toContain("กาแฟของฉัน");
   });
 
@@ -184,6 +199,7 @@ describe("ส่งออกข้อมูล", () => {
 
     const doc = await exportUserData(db, userId);
     expect(doc.transactions).toHaveLength(501);
+    expect(doc.recurringRules).toEqual([]);
     expect(doc.transactions.every((t) => t.amountSatang === 100 && t.categoryId === null && t.categoryName === null)).toBe(true);
   });
 });
@@ -214,5 +230,53 @@ describe("GET /api/export", () => {
     expect(body.categories.length).toBeGreaterThan(0);
     expect(body.transactions).toEqual([]);
     expect(body.budgets).toEqual([]);
+    expect(body.recurringRules).toEqual([]);
+  });
+});
+
+describe("ส่งออกรายการประจำ", () => {
+  it("อยู่ใน export@1 พร้อมรหัสที่เชื่อมกับธุรกรรมที่สร้าง และจำนวนยังเป็นสตางค์", async () => {
+    const { db, userId } = await setup();
+    const rule = await createRecurringRule(
+      db,
+      userId,
+      {
+        kind: "income",
+        amountSatang: 2_800_000,
+        category: "เงินเดือน",
+        note: "เงินเดือน",
+        dayOfMonth: 25,
+        startMonth: "2026-10",
+        endMonth: "2026-10",
+      },
+      new Date("2026-10-26T04:00:00.000Z"),
+    );
+
+    const doc = await exportUserData(db, userId);
+    expect(doc.schema).toBe("money-app/export@1");
+    expect(doc.recurringRules).toHaveLength(1);
+    expect(doc.recurringRules[0]).toMatchObject({
+      id: rule.id,
+      kind: "income",
+      amountSatang: 2_800_000,
+      categoryName: "เงินเดือน",
+      note: "เงินเดือน",
+      dayOfMonth: 25,
+      startMonth: "2026-10",
+      endMonth: "2026-10",
+      active: true,
+      lastGeneratedMonth: "2026-10",
+    });
+    expect(JSON.stringify(doc.recurringRules)).not.toContain('"amount"');
+
+    const salary = doc.transactions.find((t) => t.note === "เงินเดือน");
+    expect(salary).toMatchObject({
+      id: `rec_${rule.id}_2026-10`,
+      source: "web",
+      recurringId: rule.id,
+      occurredOn: "2026-10-25",
+      amountSatang: 2_800_000,
+      deletedAt: null,
+    });
   });
 });

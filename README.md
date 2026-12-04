@@ -40,13 +40,17 @@ npm run preview               # build แล้วรันที่ http://loca
 
 ## Deploy ขึ้น Cloudflare (ทำเอง)
 
-1. ล็อกอิน: `npx wrangler login`
-2. สร้างฐานข้อมูลและ KV แล้วนำ id ที่ได้ไปแทนค่า `00000…` ใน `wrangler.jsonc`
+โปรดักชันอยู่บัญชี `d00e93910ed786c19396effd08796cfb` worker ชื่อ `money-app` และ D1 id อยู่ใน `wrangler.jsonc` แล้ว migration `0001`–`0003` ถูกใช้และบันทึกใน `d1_migrations` แล้ว **อย่ารัน `npm run db:migrate:remote` ซ้ำบนฐานนี้**
+
+KV ของ OAuth คือ namespace `money-app-OAUTH_KV` id `0e9821ae62fe4d9abc8a28cca2fd7e35` ผูกชื่อ `OAUTH_KV` หน้าเว็บกับ cron ใช้ D1 การเชื่อม Claude ที่ `/mcp` ใช้ KV นี้
+
+1. ล็อกอินบัญชีนี้: `npx wrangler login`
+2. ถ้าจะตั้งบัญชีใหม่ทั้งก้อน สร้างฐานข้อมูลและ KV แล้วนำ id ที่ได้ไปใส่ใน `wrangler.jsonc`
    ```sh
    npx wrangler d1 create money-app
    npx wrangler kv namespace create OAUTH_KV
    ```
-3. สร้างตาราง: `npm run db:migrate:remote`
+3. สร้างตารางเฉพาะฐานที่ยังไม่เคย migrate: `npm run db:migrate:remote`
 4. Deploy: `npm run deploy`
 5. **เปิดเว็บแล้วสมัครบัญชีเจ้าของทันที** (ก่อนมีบัญชี ใครเปิดลิงก์ได้ก่อนจะได้เป็นเจ้าของ)
 
