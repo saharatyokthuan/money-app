@@ -12,6 +12,7 @@ import nextWorker from "./.open-next/worker.js";
 import { handleApi } from "./src/server/api";
 import { handleAuthorize } from "./src/server/authorize";
 import { handleMcpRequest } from "./src/server/mcp";
+import { generateAllDueRecurring } from "./src/server/services/recurring";
 
 type AppEnv = Env & { PUBLIC_URL?: string; OAUTH_PROVIDER: OAuthHelpers };
 
@@ -58,6 +59,10 @@ const worker = {
   fetch(request: Request, env: AppEnv, ctx: ExecutionContext): Promise<Response> {
     const origin = (env.PUBLIC_URL ?? new URL(request.url).origin).replace(/\/+$/, "").toLowerCase();
     return providerFor(origin).fetch(request, env, ctx);
+  },
+  // cron วันละครั้ง 00:05 น. ตามเวลาไทย (ตั้งใน wrangler.jsonc) ไม่ผ่าน OAuth
+  scheduled(controller: ScheduledController, env: AppEnv, ctx: ExecutionContext): void {
+    ctx.waitUntil(generateAllDueRecurring(env.DB, new Date(controller.scheduledTime)));
   },
 };
 

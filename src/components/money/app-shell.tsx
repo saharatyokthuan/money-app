@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { ChartPie, LogOut, PenLine, PiggyBank, Settings, Wallet } from "lucide-react";
+import { ChartPie, LogOut, PenLine, PiggyBank, Repeat, Settings, Wallet } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -12,6 +12,7 @@ const NAV = [
   { href: "/", label: "จด", icon: PenLine },
   { href: "/summary", label: "สรุป", icon: ChartPie },
   { href: "/budgets", label: "งบ", icon: PiggyBank },
+  { href: "/recurring", label: "ประจำ", icon: Repeat },
   { href: "/settings", label: "ตั้งค่า", icon: Settings },
 ];
 
@@ -22,7 +23,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     api<{ user: { email: string } | null }>("/api/auth/status").then((s) => {
       if (!s.user) window.location.href = "/login";
-      else setEmail(s.user.email);
+      else {
+        setEmail(s.user.email);
+        // เติมรายการประจำที่ถึงกำหนด รันซ้ำได้โดยไม่สร้างรายการซ้ำ
+        api("/api/recurring/catch-up", { method: "POST" }).catch(() => {});
+      }
     });
   }, []);
 
@@ -72,7 +77,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             key={n.href}
             href={n.href}
             className={cn(
-              "flex flex-1 flex-col items-center gap-0.5 py-2.5 text-xs",
+              "flex min-w-0 flex-1 flex-col items-center gap-0.5 px-0.5 py-2 text-[11px] leading-none",
               pathname === n.href ? "font-medium text-foreground" : "text-muted-foreground",
             )}
           >

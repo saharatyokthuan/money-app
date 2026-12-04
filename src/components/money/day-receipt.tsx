@@ -60,6 +60,11 @@ export function DayReceipt({
                 </span>
                 <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
                   {t.categoryName ?? "ไม่มีหมวด"} · {timeFmt.format(new Date(t.createdAt))}
+                  {t.recurringId && (
+                    <span className="rounded-full border-[1.5px] border-brand bg-surface-alt px-2 text-[11px] leading-4 font-semibold text-ink">
+                      ประจำ
+                    </span>
+                  )}
                   {t.source === "claude" && (
                     <span className="-rotate-3 rounded-full border-[1.5px] border-ink bg-sun px-2 text-[11px] leading-4 font-semibold text-ink">
                       จาก Claude

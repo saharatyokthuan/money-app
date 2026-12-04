@@ -17,6 +17,13 @@ import {
   updateTransaction,
 } from "./services/transactions";
 import { getBudgetStatus, removeBudget, setBudget } from "./services/budgets";
+import {
+  createRecurringRule,
+  deleteRecurringRule,
+  generateDueForUser,
+  listRecurringRules,
+  updateRecurringRule,
+} from "./services/recurring";
 
 const PERIODS = ["today", "this_week", "this_month", "last_month", "this_year", "last_7_days", "last_30_days"] as const;
 const kindSchema = z.enum(["income", "expense"]);
@@ -52,7 +59,8 @@ export function buildMcpServer(db: Db, userId: string): McpServer {
         `แอปจดรายรับรายจ่ายส่วนตัว (สกุลเงินบาท) วันนี้ตามเวลาไทยคือ ${today}. ` +
         `เมื่อผู้ใช้พิมพ์รายการ เช่น "ข้าวมันไก่ 60 กาแฟ 55" ให้แยกเป็นหลายรายการแล้วเรียก add_transactions ครั้งเดียว. ` +
         `"เมื่อวาน" ให้คำนวณวันที่จากวันนี้. ถ้าไม่ระบุหมวด ระบบจะเดาให้. ` +
-        `ถ้าจะแก้หรือลบรายการ ให้เรียก list_transactions หา id ก่อน.`,
+        `ถ้าจะแก้หรือลบรายการ ให้เรียก list_transactions หา id ก่อน. ` +
+        `รายการที่เกิดทุกเดือน เช่น เงินเดือนหรือค่าเช่า ให้ใช้ create_recurring_rule ไม่ต้องจดซ้ำเอง.`,
     },
   );
 
@@ -105,7 +113,8 @@ export function buildMcpServer(db: Db, userId: string): McpServer {
       annotations: { readOnlyHint: true },
     },
     (args) =>
-      run(() => {
+      run(async () => {
+        await generateDueForUser(db, userId);
         const range = args.period ? rangeForPeriod(args.period as Period) : { from: args.from, to: args.to };
         return listTransactions(db, userId, { ...range, category: args.category, kind: args.kind, query: args.query, deleted: args.deleted, limit: args.limit });
       }),
@@ -167,7 +176,8 @@ export function buildMcpServer(db: Db, userId: string): McpServer {
       annotations: { readOnlyHint: true },
     },
     (args) =>
-      run(() => {
+      run(async () => {
+        await generateDueForUser(db, userId);
         const range =
           args.from && args.to ? { from: args.from, to: args.to } : rangeForPeriod((args.period ?? "this_month") as Period);
         return getSummary(db, userId, range);
@@ -213,6 +223,99 @@ export function buildMcpServer(db: Db, userId: string): McpServer {
       annotations: { readOnlyHint: true },
     },
     ({ month }) => run(() => getBudgetStatus(db, userId, month ?? today.slice(0, 7))),
+  );
+
+  server.registerTool(
+    "list_recurring_rules",
+    {
+      title: "ดูรายการประจำ",
+      description: "ดูกฎรายรับรายจ่ายที่บันทึกอัตโนมัติทุกเดือน เช่น เงินเดือนหรือค่าเช่า พร้อมวันที่และช่วงเดือน",
+      inputSchema: {},
+      annotations: { readOnlyHint: true },
+    },
+    () =>
+      run(async () => {
+        await generateDueForUser(db, userId);
+        return listRecurringRules(db, userId);
+      }),
+  );
+
+  server.registerTool(
+    "create_recurring_rule",
+    {
+      title: "สร้างรายการประจำ",
+      description:
+        "สร้างกฎที่บันทึกรายการให้อัตโนมัติทุกเดือน ถ้าเดือนเริ่มอยู่ในอดีตจะเติมย้อนหลังทันที ไม่เกิน 36 เดือนต่อครั้ง " +
+        "วันที่ 29–31 จะเลื่อนเป็นวันสุดท้ายของเดือนที่สั้นกว่า เช่น 31 ในกุมภาพันธ์เป็น 28 หรือ 29",
+      inputSchema: {
+        note: z.string().describe("ชื่อรายการ เช่น เงินเดือน หรือ ค่าเช่า"),
+        amount: amountSchema.describe("จำนวนเงินต่อเดือนเป็นบาท"),
+        kind: kindSchema.describe("income = รายรับ, expense = รายจ่าย"),
+        category: z.string().optional().describe("ชื่อหมวดจาก list_categories ต้องตรงกับประเภทรายรับหรือรายจ่าย"),
+        day_of_month: z.number().int().min(1).max(31).describe("วันที่ของทุกเดือน 1–31"),
+        start_month: monthSchema.describe("เดือนแรกที่ให้เริ่มสร้าง YYYY-MM"),
+        end_month: monthSchema.optional().describe("เดือนสุดท้าย YYYY-MM ถ้าไม่ระบุจะสร้างต่อไปเรื่อยๆ"),
+      },
+    },
+    (args) =>
+      run(() =>
+        createRecurringRule(db, userId, {
+          note: args.note,
+          amountSatang: toSatang(args.amount),
+          kind: args.kind,
+          category: args.category,
+          dayOfMonth: args.day_of_month,
+          startMonth: args.start_month,
+          endMonth: args.end_month,
+        }),
+      ),
+  );
+
+  server.registerTool(
+    "update_recurring_rule",
+    {
+      title: "แก้รายการประจำ",
+      description: "แก้ยอด ชื่อ หมวด วันที่ หรือช่วงเดือน หรือหยุดชั่วคราวด้วย active=false รายการที่สร้างไปแล้วจะไม่ถูกลบหรือถูกเขียนทับ",
+      inputSchema: {
+        id: z.string().describe("id จาก list_recurring_rules"),
+        note: z.string().optional(),
+        amount: amountSchema.optional(),
+        kind: kindSchema.optional(),
+        category: z.string().nullable().optional().describe("ชื่อหมวด หรือ null ถ้าไม่ระบุหมวด"),
+        day_of_month: z.number().int().min(1).max(31).optional(),
+        start_month: monthSchema.optional(),
+        end_month: monthSchema.nullable().optional().describe("เดือนสุดท้าย หรือ null ถ้าไม่มีกำหนด"),
+        active: z.boolean().optional().describe("false = หยุดสร้างรายการใหม่ชั่วคราว"),
+      },
+    },
+    (args) =>
+      run(() =>
+        updateRecurringRule(db, userId, args.id, {
+          note: args.note,
+          amountSatang: args.amount === undefined ? undefined : toSatang(args.amount),
+          kind: args.kind,
+          category: args.category,
+          dayOfMonth: args.day_of_month,
+          startMonth: args.start_month,
+          endMonth: args.end_month,
+          active: args.active,
+        }),
+      ),
+  );
+
+  server.registerTool(
+    "delete_recurring_rule",
+    {
+      title: "ลบรายการประจำ",
+      description: "ลบกฎรายการประจำ รายการที่สร้างไปแล้วจะยังอยู่ในสมุดบัญชี",
+      inputSchema: { id: z.string().describe("id จาก list_recurring_rules") },
+      annotations: { destructiveHint: true },
+    },
+    ({ id }) =>
+      run(async () => {
+        await deleteRecurringRule(db, userId, id);
+        return { ok: true };
+      }),
   );
 
   return server;

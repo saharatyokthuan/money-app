@@ -26,5 +26,9 @@
       "id": "1116e2a1e5994de9a4063574ead78961"
     }
   ],
-  "observability": { "enabled": true }
+  "observability": { "enabled": true },
+  // วันละครั้ง เวลา 00:05 น. ตามเวลาไทย (17:05 UTC) อยู่ในโควตา Cron ของแผน Workers ฟรี
+  "triggers": {
+    "crons": ["5 17 * * *"]
+  }
 }

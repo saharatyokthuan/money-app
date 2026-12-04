@@ -13,6 +13,8 @@ export interface Transaction {
   note: string;
   occurredOn: string;
   source: "web" | "claude";
+  /** มีค่าเมื่อระบบสร้างรายการนี้จากกฎประจำ */
+  recurringId: string | null;
   createdAt: string;
   deletedAt: string | null;
 }
@@ -65,6 +67,24 @@ export interface BudgetStatus {
   totalSpent: number;
 }
 
+export interface RecurringRule {
+  id: string;
+  kind: Kind;
+  amountSatang: number;
+  amount: number;
+  categoryId: string | null;
+  categoryName: string | null;
+  categoryIcon: string | null;
+  note: string;
+  dayOfMonth: number;
+  startMonth: string;
+  endMonth: string | null;
+  active: boolean;
+  lastGeneratedMonth: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
 /** เอกสารส่งออก money-app/export@1 — จำนวนเป็นสตางค์ หมวดอ้างทั้งชื่อและรหัส */
 export interface ExportCategory {
   id: string;
@@ -84,6 +104,7 @@ export interface ExportTransaction {
   note: string;
   occurredOn: string;
   source: "web" | "claude";
+  recurringId: string | null;
   createdAt: string;
   updatedAt: string;
   deletedAt: string | null;
@@ -98,6 +119,22 @@ export interface ExportBudget {
   updatedAt: string;
 }
 
+export interface ExportRecurringRule {
+  id: string;
+  kind: Kind;
+  amountSatang: number;
+  categoryId: string | null;
+  categoryName: string | null;
+  note: string;
+  dayOfMonth: number;
+  startMonth: string;
+  endMonth: string | null;
+  active: boolean;
+  lastGeneratedMonth: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface ExportDocument {
   schema: "money-app/export@1";
   exportedAt: string;
@@ -105,6 +142,7 @@ export interface ExportDocument {
   categories: ExportCategory[];
   transactions: ExportTransaction[];
   budgets: ExportBudget[];
+  recurringRules: ExportRecurringRule[];
 }
 
 export class ApiError extends Error {
@@ -141,6 +179,12 @@ const TH_MONTHS = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.�
 export function formatThaiDate(iso: string): string {
   const [y, m, d] = iso.split("-").map(Number);
   return `${d} ${TH_MONTHS[m - 1]} ${String(y + 543).slice(-2)}`;
+}
+
+export function formatThaiMonth(ym: string): string {
+  const [y, m] = ym.split("-").map(Number);
+  if (!y || !m || m < 1 || m > 12) return ym;
+  return `${TH_MONTHS[m - 1]} ${y + 543}`;
 }
 
 export function todayInBangkok(): string {

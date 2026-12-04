@@ -59,6 +59,9 @@ function EditForm({ tx, categories, onClose, onSaved, onDelete }: Props & { tx: 
 
   return (
     <form onSubmit={save} className="space-y-3">
+      {tx.recurringId && (
+        <p className="text-xs text-muted-foreground">รายการนี้สร้างจากกฎประจำ การแก้ที่นี่ไม่เปลี่ยนกฎ และจะไม่ถูกสร้างซ้ำ</p>
+      )}
       <div className="space-y-1.5">
         <Label htmlFor="edit-note">ชื่อรายการ</Label>
         <Input id="edit-note" value={note} onChange={(e) => setNote(e.target.value)} />
