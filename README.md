@@ -57,9 +57,13 @@ migration `0001`–`0003` ถูก apply และบันทึกใน `d1_
 3. `npx wrangler d1 migrations apply money-app --remote` ก่อน deploy เพื่อไม่ให้โค้ดใหม่ชน schema เก่า
 4. `npm run deploy` (`opennextjs-cloudflare build` แล้ว `wrangler deploy`)
 
-อย่าเปิด Cloudflare Workers Builds บน branch `main` คู่กับเวิร์กโฟลว์นี้ ไม่งั้นจะ deploy ซ้ำ
-
 PR ถูกตรวจโดย `.github/workflows/ci.yml` ด้วย `npm ci`, `npm test` และ `npm run cf:build` ไม่ deploy และไม่ใช้ secret
+
+Workers Builds เชื่อมกับ repo นี้อยู่แล้ว Preview ของ branch อื่นถูกปิด เพราะ `npx wrangler preview` ต้องมีบล็อก `previews` ใน `wrangler.jsonc` พร้อม D1 และ KV คนละชุดกับโปรดักชัน
+
+บน `main` คำสั่งยังเป็น `npm run build` แล้ว `npx wrangler deploy` ซึ่งจบด้วย "Could not find compiled Open Next config" เพราะ OpenNext ต้อง build ด้วย `npm run cf:build` ก่อน เวิร์กโฟลว์ GitHub Actions ใช้ `npm run deploy` (รวมขั้นนั้น) และ apply migration ก่อน deploy
+
+ถ้าจะให้ Workers Builds เป็นตัว deploy `main` ให้ตั้ง build command เป็น `npm run cf:build` แล้วปิดเวิร์กโฟลว์ GitHub Actions นี้ ถ้าจะใช้เวิร์กโฟลว์นี้เป็นตัวเดียว ให้ปิด Workers Builds บน `main` การเปิดทั้งคู่จะขึ้นโปรดักชันสองรอบ
 
 #### Repository secrets
 
