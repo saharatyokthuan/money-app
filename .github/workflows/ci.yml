@@ -1,0 +1,39 @@
+name: CI
+
+on:
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    name: Test and Cloudflare build
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # better-sqlite3 ที่ใช้ในเทสต์ติดตั้งไม่ได้บน Node 24
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Test
+        run: npm test
+
+      # build อย่างเดียว ไม่ deploy และไม่ใช้ secret ของ Cloudflare
+      - name: Build for Cloudflare
+        run: npm run cf:build
