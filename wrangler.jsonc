@@ -15,7 +15,8 @@
     {
       "binding": "DB",
       "database_name": "money-app",
-      // migration 0001–0003 ถูก apply และบันทึกใน d1_migrations แล้ว อย่ารันซ้ำ
+      // migration 0001–0003 ถูก apply และบันทึกใน d1_migrations แล้ว
+      // wrangler d1 migrations apply ข้ามไฟล์ที่บันทึกไว้ รันซ้ำได้เมื่อมี migration ใหม่
       "database_id": "898aafe4-1aff-4b04-86de-7c85eea4102d",
       "migrations_dir": "migrations"
     }
