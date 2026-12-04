@@ -1,6 +1,8 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "moneyz-app",
+  "name": "money-app",
+  // บัญชี Zetxero.info@gmail.com — ปักไว้เพื่อให้ wrangler deploy ไปบัญชีนี้
+  "account_id": "d00e93910ed786c19396effd08796cfb",
   // worker.ts ห่อ Next.js (OpenNext) ด้วย OAuth + MCP + API
   "main": "worker.ts",
   "compatibility_date": "2026-11-01",
@@ -13,16 +15,16 @@
     {
       "binding": "DB",
       "database_name": "money-app",
-      // แทนที่ด้วย id จริงจาก: npx wrangler d1 create money-app
-      "database_id": "235abab1-55b2-4512-8f70-c77689654120",
+      // migration 0001–0003 ถูก apply และบันทึกใน d1_migrations แล้ว อย่ารันซ้ำ
+      "database_id": "898aafe4-1aff-4b04-86de-7c85eea4102d",
       "migrations_dir": "migrations"
     }
   ],
   "kv_namespaces": [
     {
       // ใช้เก็บข้อมูล OAuth ของ connector (ชื่อ binding ต้องเป็น OAUTH_KV)
+      // id นี้เป็นของบัญชีเก่า บัญชีใหม่ยังไม่มี KV namespace อย่าใส่ id ที่สมมติขึ้น
       "binding": "OAUTH_KV",
-      // แทนที่ด้วย id จริงจาก: npx wrangler kv namespace create OAUTH_KV
       "id": "1116e2a1e5994de9a4063574ead78961"
     }
   ],
