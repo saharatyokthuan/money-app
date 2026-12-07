@@ -172,7 +172,8 @@ describe("ส่งออกข้อมูล", () => {
     expect(raw).not.toContain(sessionRow!.id);
     expect(raw).not.toContain(otherSession.token);
 
-    const other = await exportUserData(db, otherId);
+    // 1 ม.ค. ยังไม่ถึงวันที่ 25 กฎลับจึงยังไม่สร้างธุรกรรม
+    const other = await exportUserData(db, otherId, new Date("2026-01-01T04:00:00Z"));
     expect(other.user).toEqual({ id: otherId, email: "other@example.com" });
     expect(other.categories.map((c) => c.name)).toEqual(["ของคนอื่น"]);
     expect(other.transactions.map((t) => t.note)).toEqual(["ข้อมูลลับ"]);

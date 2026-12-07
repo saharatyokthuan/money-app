@@ -23,11 +23,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     api<{ user: { email: string } | null }>("/api/auth/status").then((s) => {
       if (!s.user) window.location.href = "/login";
-      else {
-        setEmail(s.user.email);
-        // เติมรายการประจำที่ถึงกำหนด รันซ้ำได้โดยไม่สร้างรายการซ้ำ
-        api("/api/recurring/catch-up", { method: "POST" }).catch(() => {});
-      }
+      else setEmail(s.user.email);
     });
   }, []);
 

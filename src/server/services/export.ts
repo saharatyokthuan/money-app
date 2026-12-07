@@ -7,6 +7,7 @@
 import type { Kind } from "../categories";
 import type { Db } from "../db";
 import { nowIso } from "../db";
+import { generateDueForUser } from "./recurring";
 import type { Source } from "./transactions";
 import { ServiceError } from "./transactions";
 
@@ -111,12 +112,14 @@ interface RecurringRow {
   updated_at: string;
 }
 
-export async function exportUserData(db: Db, userId: string): Promise<ExportDocument> {
+export async function exportUserData(db: Db, userId: string, now: Date = new Date()): Promise<ExportDocument> {
   const user = await db
     .prepare("SELECT id, email FROM users WHERE id = ?")
     .bind(userId)
     .first<{ id: string; email: string }>();
   if (!user) throw new ServiceError("not_found", "ไม่พบผู้ใช้");
+  // เติมเดือนที่ขาดก่อนอ่าน เรียกซ้ำได้ ไม่สร้างรายการซ้ำ
+  await generateDueForUser(db, userId, now);
 
   const { results: categories } = await db
     .prepare("SELECT id, name, kind, icon, keywords, sort FROM categories WHERE user_id = ? ORDER BY sort, name")
