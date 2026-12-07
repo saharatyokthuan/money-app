@@ -233,7 +233,9 @@ async function generateMany(db: Db, rules: RuleRow[], today: string): Promise<Ge
   return { created };
 }
 
-export async function listRecurringRules(db: Db, userId: string): Promise<RecurringRule[]> {
+export async function listRecurringRules(db: Db, userId: string, now: Date = new Date()): Promise<RecurringRule[]> {
+  // เติมเดือนที่ขาดก่อนอ่าน เรียกซ้ำได้ ไม่สร้างรายการซ้ำ
+  await generateDueForUser(db, userId, now);
   const { results } = await db
     .prepare(`${SELECT_RULE} WHERE r.user_id = ? ORDER BY r.active DESC, r.day_of_month, r.note, r.id`)
     .bind(userId)

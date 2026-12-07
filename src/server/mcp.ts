@@ -20,7 +20,6 @@ import { getBudgetStatus, removeBudget, setBudget } from "./services/budgets";
 import {
   createRecurringRule,
   deleteRecurringRule,
-  generateDueForUser,
   listRecurringRules,
   updateRecurringRule,
 } from "./services/recurring";
@@ -113,8 +112,7 @@ export function buildMcpServer(db: Db, userId: string): McpServer {
       annotations: { readOnlyHint: true },
     },
     (args) =>
-      run(async () => {
-        await generateDueForUser(db, userId);
+      run(() => {
         const range = args.period ? rangeForPeriod(args.period as Period) : { from: args.from, to: args.to };
         return listTransactions(db, userId, { ...range, category: args.category, kind: args.kind, query: args.query, deleted: args.deleted, limit: args.limit });
       }),
@@ -176,8 +174,7 @@ export function buildMcpServer(db: Db, userId: string): McpServer {
       annotations: { readOnlyHint: true },
     },
     (args) =>
-      run(async () => {
-        await generateDueForUser(db, userId);
+      run(() => {
         const range =
           args.from && args.to ? { from: args.from, to: args.to } : rangeForPeriod((args.period ?? "this_month") as Period);
         return getSummary(db, userId, range);
@@ -233,11 +230,7 @@ export function buildMcpServer(db: Db, userId: string): McpServer {
       inputSchema: {},
       annotations: { readOnlyHint: true },
     },
-    () =>
-      run(async () => {
-        await generateDueForUser(db, userId);
-        return listRecurringRules(db, userId);
-      }),
+    () => run(() => listRecurringRules(db, userId)),
   );
 
   server.registerTool(
