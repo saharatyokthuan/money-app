@@ -4,6 +4,7 @@
 
 import { type Db, newId, nowIso } from "../db";
 import { satangToBaht } from "../money";
+import { generateDueForUser } from "./recurring";
 import { type Category, listCategories, ServiceError } from "./transactions";
 
 // งบของ 1 หมวด
@@ -136,6 +137,8 @@ function stateOf(percent: number): BudgetState {
 // งบ + ยอดใช้จริงของเดือนนั้น + สถานะสีต่อหมวด
 export async function getBudgetStatus(db: Db, userId: string, month: string): Promise<BudgetStatus> {
   const { from, to } = monthRange(month);
+  // เติมเดือนที่ขาดก่อนอ่าน เรียกซ้ำได้ ไม่สร้างรายการซ้ำ
+  await generateDueForUser(db, userId);
   const budgets = await listBudgets(db, userId);
 
   // ยอดรายจ่ายจริงต่อหมวดในเดือนนั้น (ไม่รวมที่ลบแล้ว)

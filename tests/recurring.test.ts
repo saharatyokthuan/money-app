@@ -28,8 +28,8 @@ async function txCount(db: Db, userId: string): Promise<number> {
   return Number(row?.n ?? 0);
 }
 
-async function datesOf(db: Db, userId: string): Promise<string[]> {
-  const rows = await listTransactions(db, userId, { limit: 500 });
+async function datesOf(db: Db, userId: string, now: Date): Promise<string[]> {
+  const rows = await listTransactions(db, userId, { limit: 500 }, now);
   return rows.map((t) => t.occurredOn).sort();
 }
 
@@ -69,7 +69,7 @@ describe("สร้างรายการประจำ", () => {
     const { db, userId } = await setup();
     expect(todayInBangkok(june)).toBe("2026-06-15");
     const created = await createRecurringRule(db, userId, rule({ startMonth: "2026-03", dayOfMonth: 1 }), june);
-    expect(await datesOf(db, userId)).toEqual(["2026-03-01", "2026-04-01", "2026-05-01", "2026-06-01"]);
+    expect(await datesOf(db, userId, june)).toEqual(["2026-03-01", "2026-04-01", "2026-05-01", "2026-06-01"]);
     expect(created.lastGeneratedMonth).toBe("2026-06");
 
     const beforePayday = await createRecurringRule(
@@ -78,7 +78,7 @@ describe("สร้างรายการประจำ", () => {
       rule({ startMonth: "2026-03", dayOfMonth: 20, note: "เงินเดือน", kind: "income", category: "เงินเดือน", amountSatang: 2_800_000 }),
       june,
     );
-    const salary = (await listTransactions(db, userId, { limit: 20 })).filter((t) => t.recurringId === beforePayday.id);
+    const salary = (await listTransactions(db, userId, { limit: 20 }, june)).filter((t) => t.recurringId === beforePayday.id);
     expect(salary.map((t) => t.occurredOn).sort()).toEqual(["2026-03-20", "2026-04-20", "2026-05-20"]);
     expect(beforePayday.lastGeneratedMonth).toBe("2026-05");
   });
@@ -94,7 +94,7 @@ describe("สร้างรายการประจำ", () => {
     const more = await generateDueForUser(db, userId, now);
     expect(more.created).toBe(4);
     expect(await txCount(db, userId)).toBe(40);
-    expect((await listRecurringRules(db, userId))[0].lastGeneratedMonth).toBe("2026-06");
+    expect((await listRecurringRules(db, userId, now))[0].lastGeneratedMonth).toBe("2026-06");
 
     expect((await generateDueForUser(db, userId, now)).created).toBe(0);
     expect(await txCount(db, userId)).toBe(40);
@@ -104,7 +104,7 @@ describe("สร้างรายการประจำ", () => {
     const { db, userId } = await setup();
     const now = new Date("2026-06-20T04:00:00Z");
     const created = await createRecurringRule(db, userId, rule({ startMonth: "2026-04", dayOfMonth: 1 }), now);
-    const first = await listTransactions(db, userId, { limit: 20 });
+    const first = await listTransactions(db, userId, { limit: 20 }, now);
     expect(first.map((t) => t.id).sort()).toEqual(
       ["2026-04", "2026-05", "2026-06"].map((month) => `rec_${created.id}_${month}`),
     );
@@ -118,8 +118,8 @@ describe("สร้างรายการประจำ", () => {
     const removed = first.find((t) => t.occurredOn === "2026-05-01") as Transaction;
     await deleteTransaction(db, userId, removed.id);
     expect((await generateDueForUser(db, userId, now)).created).toBe(0);
-    expect(await listTransactions(db, userId)).toHaveLength(2);
-    expect(await listTransactions(db, userId, { deleted: true })).toHaveLength(1);
+    expect(await listTransactions(db, userId, {}, now)).toHaveLength(2);
+    expect(await listTransactions(db, userId, { deleted: true }, now)).toHaveLength(1);
   });
 
   it("กุมภาพันธ์ปีอธิกสุรทินเป็นวันที่ 29 และปีธรรมดาเป็นวันที่ 28", async () => {
@@ -127,7 +127,7 @@ describe("สร้างรายการประจำ", () => {
     const now = new Date("2025-04-01T04:00:00Z"); // 1 เม.ย. 2025 11:00 ตามเวลาไทย
     expect(todayInBangkok(now)).toBe("2025-04-01");
     await createRecurringRule(db, userId, rule({ startMonth: "2024-01", dayOfMonth: 31, note: "ค่าเช่า" }), now);
-    const byMonth = Object.fromEntries((await listTransactions(db, userId, { limit: 50 })).map((t) => [t.occurredOn.slice(0, 7), t.occurredOn]));
+    const byMonth = Object.fromEntries((await listTransactions(db, userId, { limit: 50 }, now)).map((t) => [t.occurredOn.slice(0, 7), t.occurredOn]));
     expect(byMonth["2024-02"]).toBe("2024-02-29");
     expect(byMonth["2025-02"]).toBe("2025-02-28");
     expect(byMonth["2024-04"]).toBe("2024-04-30");
@@ -144,57 +144,61 @@ describe("สร้างรายการประจำ", () => {
 
     const early = await setup();
     await createRecurringRule(early.db, early.userId, rule({ startMonth: "2026-03", dayOfMonth: 1 }), stillMarch);
-    expect(await datesOf(early.db, early.userId)).toEqual(["2026-03-01"]);
+    expect(await datesOf(early.db, early.userId, stillMarch)).toEqual(["2026-03-01"]);
     await generateDueForUser(early.db, early.userId, aprilMorning);
-    expect(await datesOf(early.db, early.userId)).toEqual(["2026-03-01", "2026-04-01"]);
+    expect(await datesOf(early.db, early.userId, aprilMorning)).toEqual(["2026-03-01", "2026-04-01"]);
 
     const rent = await setup();
     const rolled = new Date("2026-02-28T17:05:00Z");
     expect(todayInBangkok(rolled)).toBe("2026-03-01");
     await createRecurringRule(rent.db, rent.userId, rule({ startMonth: "2026-02", dayOfMonth: 31 }), rolled);
-    expect(await datesOf(rent.db, rent.userId)).toEqual(["2026-02-28"]);
+    expect(await datesOf(rent.db, rent.userId, rolled)).toEqual(["2026-02-28"]);
 
     const notYet = await setup();
     const march30 = new Date("2026-03-30T10:00:00Z");
     expect(todayInBangkok(march30)).toBe("2026-03-30");
     await createRecurringRule(notYet.db, notYet.userId, rule({ startMonth: "2026-03", dayOfMonth: 31 }), march30);
     expect(await txCount(notYet.db, notYet.userId)).toBe(0);
-    await generateDueForUser(notYet.db, notYet.userId, new Date("2026-03-31T10:00:00Z"));
-    expect(await datesOf(notYet.db, notYet.userId)).toEqual(["2026-03-31"]);
+    const march31 = new Date("2026-03-31T10:00:00Z");
+    await generateDueForUser(notYet.db, notYet.userId, march31);
+    expect(await datesOf(notYet.db, notYet.userId, march31)).toEqual(["2026-03-31"]);
   });
 
   it("แก้หรือหยุดกฎไม่ลบรายการเดิม และเดือนถัดไปใช้ค่าใหม่", async () => {
     const { db, userId } = await setup();
     const june = new Date("2026-06-20T04:00:00Z");
     const created = await createRecurringRule(db, userId, rule({ startMonth: "2026-06", dayOfMonth: 1, amountSatang: 450000 }), june);
-    const before = await listTransactions(db, userId);
+    const before = await listTransactions(db, userId, {}, june);
     expect(before).toHaveLength(1);
     expect(before[0].occurredOn).toBe("2026-06-01");
 
     await updateRecurringRule(db, userId, created.id, { amountSatang: 500000, dayOfMonth: 15, note: "ค่าเช่าใหม่" }, june);
-    const edited = await listTransactions(db, userId);
+    const edited = await listTransactions(db, userId, {}, june);
     expect(edited).toHaveLength(1);
     expect(edited[0]).toMatchObject({ id: before[0].id, amountSatang: 450000, occurredOn: "2026-06-01", note: "ค่าเช่า" });
 
-    await generateDueForUser(db, userId, new Date("2026-07-20T04:00:00Z"));
-    const july = (await listTransactions(db, userId, { limit: 10 })).find((t) => t.occurredOn.startsWith("2026-07"));
-    expect(july).toMatchObject({ amountSatang: 500000, occurredOn: "2026-07-15", note: "ค่าเช่าใหม่", recurringId: created.id });
-    expect((await listTransactions(db, userId, { limit: 10 })).find((t) => t.id === before[0].id)?.amountSatang).toBe(450000);
+    const july = new Date("2026-07-20T04:00:00Z");
+    await generateDueForUser(db, userId, july);
+    const julyRow = (await listTransactions(db, userId, { limit: 10 }, july)).find((t) => t.occurredOn.startsWith("2026-07"));
+    expect(julyRow).toMatchObject({ amountSatang: 500000, occurredOn: "2026-07-15", note: "ค่าเช่าใหม่", recurringId: created.id });
+    expect((await listTransactions(db, userId, { limit: 10 }, july)).find((t) => t.id === before[0].id)?.amountSatang).toBe(450000);
 
-    await updateRecurringRule(db, userId, created.id, { active: false }, new Date("2026-07-20T04:00:00Z"));
-    expect((await generateDueForUser(db, userId, new Date("2026-09-20T04:00:00Z"))).created).toBe(0);
+    await updateRecurringRule(db, userId, created.id, { active: false }, july);
+    const september = new Date("2026-09-20T04:00:00Z");
+    expect((await generateDueForUser(db, userId, september)).created).toBe(0);
     expect(await txCount(db, userId)).toBe(2);
 
-    await updateRecurringRule(db, userId, created.id, { active: true }, new Date("2026-09-20T04:00:00Z"));
+    await updateRecurringRule(db, userId, created.id, { active: true }, september);
     expect(await txCount(db, userId)).toBe(4);
-    expect((await listTransactions(db, userId, { limit: 10 })).find((t) => t.id === before[0].id)?.deletedAt).toBeNull();
+    expect((await listTransactions(db, userId, { limit: 10 }, september)).find((t) => t.id === before[0].id)?.deletedAt).toBeNull();
   });
 
   it("ลบกฎแล้วรายการที่สร้างแล้วยังอยู่ แค่ตัดลิงก์", async () => {
     const { db, userId } = await setup();
-    const created = await createRecurringRule(db, userId, rule({ startMonth: "2026-06", dayOfMonth: 1 }), new Date("2026-06-20T04:00:00Z"));
+    const june = new Date("2026-06-20T04:00:00Z");
+    const created = await createRecurringRule(db, userId, rule({ startMonth: "2026-06", dayOfMonth: 1 }), june);
     await deleteRecurringRule(db, userId, created.id);
-    const left = await listTransactions(db, userId);
+    const left = await listTransactions(db, userId, {}, june);
     expect(left).toHaveLength(1);
     expect(left[0]).toMatchObject({ note: "ค่าเช่า", amountSatang: 450000, recurringId: null, deletedAt: null });
     expect(await listRecurringRules(db, userId)).toHaveLength(0);
@@ -208,7 +212,7 @@ describe("สร้างรายการประจำ", () => {
     expect(await txCount(db, userId)).toBe(0);
 
     await createRecurringRule(db, userId, rule({ startMonth: "2026-01", endMonth: "2026-02", note: "สั้น" }), now);
-    expect(await datesOf(db, userId)).toEqual(["2026-01-01", "2026-02-01"]);
+    expect(await datesOf(db, userId, now)).toEqual(["2026-01-01", "2026-02-01"]);
   });
 
   it("แยกข้อมูลตามผู้ใช้", async () => {
@@ -233,18 +237,18 @@ describe("สร้างรายการประจำ", () => {
 
     expect((await generateDueForUser(db, userId, now)).created).toBe(0);
     expect(await txCount(db, otherId)).toBe(0);
-    expect((await listRecurringRules(db, userId)).map((r) => r.note)).toEqual(["ของฉัน"]);
+    expect((await listRecurringRules(db, userId, now)).map((r) => r.note)).toEqual(["ของฉัน"]);
 
     const all = await generateAllDueRecurring(db, now);
     expect(all.created).toBe(1);
-    const others = await listTransactions(db, otherId);
+    const others = await listTransactions(db, otherId, {}, now);
     expect(others).toHaveLength(1);
     expect(others[0]).toMatchObject({ note: "ของคนอื่น", recurringId: otherRuleId, source: "web" });
-    expect((await listTransactions(db, userId)).every((t) => t.recurringId === mine.id)).toBe(true);
+    expect((await listTransactions(db, userId, {}, now)).every((t) => t.recurringId === mine.id)).toBe(true);
 
     await expect(updateRecurringRule(db, userId, otherRuleId, { note: "แฮก" })).rejects.toMatchObject({ code: "not_found" });
     await expect(deleteRecurringRule(db, userId, otherRuleId)).rejects.toMatchObject({ code: "not_found" });
-    expect((await listRecurringRules(db, otherId))[0].note).toBe("ของคนอื่น");
+    expect((await listRecurringRules(db, otherId, now))[0].note).toBe("ของคนอื่น");
   });
 
   it("ปฏิเสธหมวดคนละประเภท วันผิด และเดือนสิ้นสุดก่อนเดือนเริ่ม", async () => {
@@ -292,7 +296,7 @@ describe("API รายการประจำ", () => {
     );
   }
 
-  it("ต้องล็อกอิน สร้าง หยุด และลบได้ และ catch-up ซ้ำไม่เพิ่มรายการ", async () => {
+  it("ต้องล็อกอิน สร้าง หยุด และลบได้ และเปิดรายการซ้ำไม่เพิ่มรายการ", async () => {
     const { db, userId } = await setup();
     const anon = await call(db, "/api/recurring", null);
     expect(anon.status).toBe(401);
@@ -340,14 +344,14 @@ describe("API รายการประจำ", () => {
       .bind(ruleId, userId, month, ts, ts)
       .run();
 
-    const first = await call(db, "/api/recurring/catch-up", session.token, "POST");
+    const first = await call(db, "/api/transactions", session.token);
     expect(first.status).toBe(200);
-    expect(await first.json()).toEqual({ created: 1 });
-    const second = await call(db, "/api/recurring/catch-up", session.token, "POST");
-    expect(await second.json()).toEqual({ created: 0 });
-    expect(await txCount(db, userId)).toBe(1);
-    const txs = await listTransactions(db, userId);
+    const txs = (await first.json()) as Array<{ id: string; recurringId: string | null; source: string; note: string }>;
+    expect(txs).toHaveLength(1);
     expect(txs[0]).toMatchObject({ id: `rec_${ruleId}_${month}`, recurringId: ruleId, source: "web", note: "ค่าเน็ต" });
+    const second = await call(db, "/api/transactions", session.token);
+    expect(second.status).toBe(200);
+    expect(await txCount(db, userId)).toBe(1);
   });
 });
 

@@ -174,4 +174,33 @@ describe("budgets", () => {
     const { db, userId } = await setup();
     await expect(getBudgetStatus(db, userId, "2026-13")).rejects.toMatchObject({ code: "invalid_input" });
   });
+
+  it("นับรายจ่ายประจำที่ถึงกำหนดในเดือนนั้น แม้ยังไม่ได้สร้างแถว", async () => {
+    const { db, userId } = await setup();
+    const month = thisMonth();
+    const day = Number(todayInBangkok().slice(8, 10));
+    const rent = (await listCategories(db, userId)).find((c) => c.name === "บิล/ค่าน้ำไฟ")!;
+    await setBudget(db, userId, { category: rent.id, amountSatang: 1_000_000 });
+    const ruleId = "33333333-3333-4333-8333-333333333333";
+    const ts = "2026-01-01T00:00:00.000Z";
+    await db
+      .prepare(
+        `INSERT INTO recurring_rules (
+           id, user_id, kind, amount_satang, category_id, note, day_of_month, start_month, end_month, active, created_at, updated_at
+         ) VALUES (?, ?, 'expense', 450000, ?, 'ค่าเช่า', ?, ?, NULL, 1, ?, ?)`,
+      )
+      .bind(ruleId, userId, rent.id, day, month, ts, ts)
+      .run();
+
+    const before = await db
+      .prepare("SELECT COUNT(*) AS n FROM transactions WHERE user_id = ?")
+      .bind(userId)
+      .first<{ n: number }>();
+    expect(Number(before?.n ?? 0)).toBe(0);
+
+    const status = await getBudgetStatus(db, userId, month);
+    const item = status.items.find((i) => i.categoryId === rent.id)!;
+    expect(item.spentSatang).toBe(450000);
+    expect(status.totalSpentSatang).toBe(450000);
+  });
 });

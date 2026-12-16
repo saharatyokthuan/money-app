@@ -4,6 +4,7 @@ import { guessCategory, guessKind, type Kind } from "../categories";
 import { type Db, newId, nowIso } from "../db";
 import { satangToBaht } from "../money";
 import { type DateRange, isIsoDate, previousRange, todayInBangkok } from "../thai-date";
+import { generateDueForUser } from "./recurring";
 
 export type Source = "web" | "claude";
 
@@ -153,7 +154,14 @@ export interface ListFilter {
   limit?: number;
 }
 
-export async function listTransactions(db: Db, userId: string, filter: ListFilter = {}): Promise<Transaction[]> {
+export async function listTransactions(
+  db: Db,
+  userId: string,
+  filter: ListFilter = {},
+  now: Date = new Date(),
+): Promise<Transaction[]> {
+  // เติมเดือนที่ขาดก่อนอ่าน เรียกซ้ำได้ ไม่สร้างรายการซ้ำ
+  await generateDueForUser(db, userId, now);
   const where = ["t.user_id = ?", filter.deleted ? "t.deleted_at IS NOT NULL" : "t.deleted_at IS NULL"];
   const params: unknown[] = [userId];
   if (filter.from) {
@@ -337,6 +345,8 @@ export async function getSummary(db: Db, userId: string, range: DateRange): Prom
   if (!isIsoDate(range.from) || !isIsoDate(range.to) || range.from > range.to) {
     throw new ServiceError("invalid_input", "ช่วงวันที่ไม่ถูกต้อง");
   }
+  // เติมเดือนที่ขาดก่อนอ่าน เรียกซ้ำได้ ไม่สร้างรายการซ้ำ
+  await generateDueForUser(db, userId);
   const prevRange = previousRange(range);
   const [current, previous] = await Promise.all([totalsFor(db, userId, range), totalsFor(db, userId, prevRange)]);
 
