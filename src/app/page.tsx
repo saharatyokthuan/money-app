@@ -20,6 +20,7 @@ function Home() {
   const [items, setItems] = useState<Transaction[] | null>(null);
   const [summary, setSummary] = useState<Summary | null>(null);
   const [categories, setCategories] = useState<Category[]>([]);
+  const [categoryId, setCategoryId] = useState("");
   const [showDeleted, setShowDeleted] = useState(false);
   const [editing, setEditing] = useState<Transaction | null>(null);
   const [version, setVersion] = useState(0);
@@ -27,13 +28,16 @@ function Home() {
 
   useEffect(() => {
     let alive = true;
-    api<Transaction[]>(`/api/transactions?limit=${LIST_LIMIT}${showDeleted ? "&deleted=1" : ""}`).then((list) => {
+    const params = new URLSearchParams({ limit: String(LIST_LIMIT) });
+    if (showDeleted) params.set("deleted", "1");
+    if (categoryId) params.set("category", categoryId);
+    api<Transaction[]>(`/api/transactions?${params}`).then((list) => {
       if (alive) setItems(list);
     });
     return () => {
       alive = false;
     };
-  }, [showDeleted, version]);
+  }, [showDeleted, version, categoryId]);
 
   useEffect(() => {
     let alive = true;
@@ -46,8 +50,14 @@ function Home() {
   }, [period, version]);
 
   useEffect(() => {
-    api<Category[]>("/api/categories").then(setCategories);
-  }, []);
+    let alive = true;
+    api<Category[]>("/api/categories").then((rows) => {
+      if (alive) setCategories(rows);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [version]);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -95,11 +105,42 @@ function Home() {
       <CategoryTiles summary={summary} />
 
       <section className="space-y-4">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <h2 className="text-lg font-bold">{showDeleted ? "รายการที่ลบแล้ว" : "ใบเสร็จรายวัน"}</h2>
-          <Button variant="ghost" size="sm" onClick={() => setShowDeleted((v) => !v)}>
-            {showDeleted ? "กลับไปใบเสร็จ" : "ที่ลบแล้ว"}
-          </Button>
+          <div className="flex items-center gap-2">
+            <label className="sr-only" htmlFor="category-filter">
+              กรองตามหมวด
+            </label>
+            <select
+              id="category-filter"
+              value={categoryId}
+              onChange={(e) => setCategoryId(e.target.value)}
+              className="h-8 min-w-0 flex-1 rounded-lg border border-input bg-transparent px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 sm:max-w-48"
+            >
+              <option value="">ทุกหมวด</option>
+              <optgroup label="รายจ่าย">
+                {categories
+                  .filter((c) => c.kind === "expense")
+                  .map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+              </optgroup>
+              <optgroup label="รายรับ">
+                {categories
+                  .filter((c) => c.kind === "income")
+                  .map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+              </optgroup>
+            </select>
+            <Button variant="ghost" size="sm" onClick={() => setShowDeleted((v) => !v)}>
+              {showDeleted ? "กลับไปใบเสร็จ" : "ที่ลบแล้ว"}
+            </Button>
+          </div>
         </div>
         <div className="rounded-3xl bg-surface-alt p-4 sm:p-5">
           {items === null ? (

@@ -17,6 +17,7 @@ import {
   updateTransaction,
 } from "./services/transactions";
 import { getBudgetStatus, removeBudget, setBudget } from "./services/budgets";
+import { createCategory, deleteCategory, updateCategory } from "./services/categories";
 import {
   createRecurringRule,
   deleteRecurringRule,
@@ -59,7 +60,8 @@ export function buildMcpServer(db: Db, userId: string): McpServer {
         `เมื่อผู้ใช้พิมพ์รายการ เช่น "ข้าวมันไก่ 60 กาแฟ 55" ให้แยกเป็นหลายรายการแล้วเรียก add_transactions ครั้งเดียว. ` +
         `"เมื่อวาน" ให้คำนวณวันที่จากวันนี้. ถ้าไม่ระบุหมวด ระบบจะเดาให้. ` +
         `ถ้าจะแก้หรือลบรายการ ให้เรียก list_transactions หา id ก่อน. ` +
-        `รายการที่เกิดทุกเดือน เช่น เงินเดือนหรือค่าเช่า ให้ใช้ create_recurring_rule ไม่ต้องจดซ้ำเอง.`,
+        `รายการที่เกิดทุกเดือน เช่น เงินเดือนหรือค่าเช่า ให้ใช้ create_recurring_rule ไม่ต้องจดซ้ำเอง. ` +
+        `ถ้าผู้ใช้ต้องการหมวดใหม่ ให้เรียก add_category แล้วใช้ชื่อนั้นตอนจดรายการ.`,
     },
   );
 
@@ -184,7 +186,47 @@ export function buildMcpServer(db: Db, userId: string): McpServer {
   server.registerTool(
     "list_categories",
     { title: "ดูหมวด", description: "รายชื่อหมวดรายรับและรายจ่าย", inputSchema: {}, annotations: { readOnlyHint: true } },
-    () => run(async () => (await listCategories(db, userId)).map(({ name, kind }) => ({ name, kind }))),
+    () => run(async () => (await listCategories(db, userId)).map(({ id, name, kind, keywords }) => ({ id, name, kind, keywords }))),
+  );
+
+  server.registerTool(
+    "add_category",
+    {
+      title: "เพิ่มหมวด",
+      description: "สร้างหมวดรายรับหรือรายจ่ายใหม่ คำค้นใช้เดาหมวดอัตโนมัติ (คั่นด้วยจุลภาค) ชื่อซ้ำจะถูกปฏิเสธ",
+      inputSchema: {
+        name: z.string().describe("ชื่อหมวด"),
+        kind: kindSchema.describe("income = รายรับ, expense = รายจ่าย"),
+        keywords: z.string().optional().describe("คำค้นคั่นด้วยจุลภาค เช่น ทราย,อาหารแมว"),
+      },
+    },
+    ({ name, kind, keywords }) => run(() => createCategory(db, userId, { name, kind, keywords })),
+  );
+
+  server.registerTool(
+    "update_category",
+    {
+      title: "แก้หมวด",
+      description: "แก้ชื่อหรือคำค้นของหมวด (หา id จาก list_categories) เปลี่ยนชื่อหมวดสำรองไม่ได้",
+      inputSchema: {
+        id: z.string().describe("id จาก list_categories"),
+        name: z.string().optional().describe("ชื่อใหม่"),
+        keywords: z.string().optional().describe("คำค้นใหม่ทั้งชุด คั่นด้วยจุลภาค ใส่ค่าว่างเพื่อล้างคำค้น"),
+      },
+    },
+    ({ id, name, keywords }) => run(() => updateCategory(db, userId, id, { name, keywords })),
+  );
+
+  server.registerTool(
+    "delete_category",
+    {
+      title: "ลบหมวด",
+      description:
+        "ลบหมวดที่สร้างเอง หรือหมวดเริ่มต้นที่ยังไม่มีรายการ งบ และรายการประจำ รายการจะย้ายไปหมวดอื่นๆ หรือรายรับอื่นๆ ลบหมวดสำรองไม่ได้",
+      inputSchema: { id: z.string().describe("id จาก list_categories") },
+      annotations: { destructiveHint: true },
+    },
+    ({ id }) => run(() => deleteCategory(db, userId, id)),
   );
 
   server.registerTool(

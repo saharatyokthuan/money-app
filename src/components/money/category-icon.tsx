@@ -1,5 +1,5 @@
 import {
-  Car, CircleEllipsis, Clapperboard, Coffee, HeartPulse, PiggyBank, Receipt, ShoppingBag, TrendingUp, Utensils, Wallet,
+  Bot, Car, CircleEllipsis, Clapperboard, Coffee, HandCoins, HeartPulse, PiggyBank, Receipt, ShoppingBag, Tag, TrendingUp, Users, Utensils, Wallet,
   type LucideIcon,
 } from "lucide-react";
 
@@ -11,6 +11,10 @@ const ICONS: Record<string, LucideIcon> = {
   receipt: Receipt,
   clapperboard: Clapperboard,
   "heart-pulse": HeartPulse,
+  "hand-coins": HandCoins,
+  bot: Bot,
+  users: Users,
+  tag: Tag,
   "circle-ellipsis": CircleEllipsis,
   wallet: Wallet,
   "trending-up": TrendingUp,

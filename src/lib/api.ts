@@ -24,6 +24,8 @@ export interface Category {
   name: string;
   kind: Kind;
   icon: string;
+  keywords: string;
+  sort: number;
 }
 
 export interface Totals {
