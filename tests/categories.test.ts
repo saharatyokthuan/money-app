@@ -65,6 +65,10 @@ function applyNewCategoryMigration(sqlite: Database.Database) {
   sqlite.exec(readFileSync(join(__dirname, "..", "migrations", "0004_categories.sql"), "utf8"));
 }
 
+function applyDropClaudeKeyword(sqlite: Database.Database) {
+  sqlite.exec(readFileSync(join(__dirname, "..", "migrations", "0005_drop_claude_keyword.sql"), "utf8"));
+}
+
 function insertUser(sqlite: Database.Database, id: string, email: string) {
   sqlite.prepare("INSERT INTO users (id, email, password_hash, created_at) VALUES (?, ?, 'x', '2026-01-01T00:00:00.000Z')").run(id, email);
 }
@@ -109,7 +113,9 @@ describe("หมวดเริ่มต้นและ migration", () => {
     const debt = cats.find((c) => c.name === "หนี้/ให้ยืม")!;
     expect(debt.kind).toBe("expense");
     expect(debt.keywords).toContain("จ่ายหนี้");
-    expect(cats.find((c) => c.name === "AI/ซอฟต์แวร์")?.keywords).toContain("chatgpt");
+    const software = cats.find((c) => c.name === "AI/ซอฟต์แวร์")!;
+    expect(software.keywords.split(",")).toContain("chatgpt");
+    expect(software.keywords.split(",")).not.toContain("claude");
     expect(cats.find((c) => c.name === "ครอบครัว/ให้คนอื่น")?.keywords).toContain("ให้แม่");
   });
 
@@ -175,6 +181,53 @@ describe("หมวดเริ่มต้นและ migration", () => {
     const after = sqlite.prepare("SELECT keywords FROM categories WHERE id = 'bill'").get() as { keywords: string };
     expect(after.keywords).toBe(before.keywords);
   });
+
+  it("ตัดคำค้น claude ออกจาก AI/ซอฟต์แวร์ ไม่ว่า 0004 จะใส่หมวดนั้นแล้วหรือยัง", () => {
+    const pending = openBeforeNewCategories();
+    insertUser(pending, "old", "old@example.com");
+    insertOldCategories(pending, "old");
+    applyNewCategoryMigration(pending);
+    applyDropClaudeKeyword(pending);
+    const inserted = pending
+      .prepare("SELECT keywords FROM categories WHERE user_id = 'old' AND name = 'AI/ซอฟต์แวร์' AND kind = 'expense'")
+      .get() as { keywords: string };
+    expect(inserted.keywords.split(",")).not.toContain("claude");
+    expect(inserted.keywords).toBe("ai,chatgpt,grok,cursor,opencode,openai,ซอฟต์แวร์,subscription");
+
+    const already = openBeforeNewCategories();
+    const stmt = already.prepare(
+      "INSERT INTO categories (id, user_id, name, kind, icon, keywords, sort) VALUES (?, ?, 'AI/ซอฟต์แวร์', ?, 'bot', ?, 0)",
+    );
+    insertUser(already, "mid", "mid@example.com");
+    stmt.run("mid", "mid", "expense", "ai,chatgpt,claude,grok");
+    insertUser(already, "start", "start@example.com");
+    stmt.run("start", "start", "expense", "claude,cursor");
+    insertUser(already, "end", "end@example.com");
+    stmt.run("end", "end", "expense", "cursor,claude");
+    insertUser(already, "only", "only@example.com");
+    stmt.run("only", "only", "expense", "claude");
+    insertUser(already, "dup", "dup@example.com");
+    stmt.run("dup", "dup", "expense", "claude,claude");
+    insertUser(already, "income", "income@example.com");
+    stmt.run("income", "income", "income", "claude,cursor");
+    insertUser(already, "other", "other-cat@example.com");
+    already
+      .prepare("INSERT INTO categories (id, user_id, name, kind, icon, keywords, sort) VALUES ('other', 'other', 'บันเทิง', 'expense', 'clapperboard', 'claude,หนัง', 0)")
+      .run();
+
+    applyDropClaudeKeyword(already);
+    applyDropClaudeKeyword(already);
+
+    const kw = (id: string) =>
+      (already.prepare("SELECT keywords FROM categories WHERE id = ?").get(id) as { keywords: string }).keywords;
+    expect(kw("mid")).toBe("ai,chatgpt,grok");
+    expect(kw("start")).toBe("cursor");
+    expect(kw("end")).toBe("cursor");
+    expect(kw("only")).toBe("");
+    expect(kw("dup")).toBe("");
+    expect(kw("income")).toBe("claude,cursor");
+    expect(kw("other")).toBe("claude,หนัง");
+  });
 });
 
 describe("เดาหมวดจากคำค้นใหม่", () => {
@@ -184,6 +237,7 @@ describe("เดาหมวดจากคำค้นใหม่", () => {
     expect(guessCategory("จ่ายหนี้บัตร", "expense", cats)?.name).toBe("หนี้/ให้ยืม");
     expect(guessCategory("chatgpt plus", "expense", cats)?.name).toBe("AI/ซอฟต์แวร์");
     expect(guessCategory("cursor", "expense", cats)?.name).toBe("AI/ซอฟต์แวร์");
+    expect(guessCategory("claude", "expense", cats)?.name).toBe("อื่นๆ");
     expect(guessCategory("ให้แม่", "expense", cats)?.name).toBe("ครอบครัว/ให้คนอื่น");
     expect(guessCategory("ค่าบ้านเดือนนี้", "expense", cats)?.name).toBe("บิล/ค่าน้ำไฟ");
     expect(guessCategory("ค่ามือถือ", "expense", cats)?.name).toBe("บิล/ค่าน้ำไฟ");
@@ -192,7 +246,7 @@ describe("เดาหมวดจากคำค้นใหม่", () => {
 
     const [debt, software, family, house] = await addTransactions(db, userId, [
       { note: "คืนหนี้", amountSatang: 10000 },
-      { note: "subscription claude", amountSatang: 2000 },
+      { note: "grok รายเดือน", amountSatang: 2000 },
       { note: "ให้พ่อ", amountSatang: 50000 },
       { note: "ค่าบ้าน", amountSatang: 800000 },
     ], "web");
