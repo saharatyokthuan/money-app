@@ -26,6 +26,7 @@ import {
   updateTransaction,
 } from "./services/transactions";
 import { getBudgetStatus, removeBudget, setBudget } from "./services/budgets";
+import { createCategory, deleteCategory, updateCategory } from "./services/categories";
 import { exportUserData } from "./services/export";
 import {
   createRecurringRule,
@@ -76,6 +77,15 @@ const patchBody = z.object({
 });
 const month = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);
 const budgetBody = z.object({ category: z.string().min(1), amount: z.union([z.number(), z.string()]) });
+const categoryBody = z.object({
+  name: z.string().min(1).max(40),
+  kind,
+  keywords: z.string().max(500).optional(),
+});
+const categoryPatch = z.object({
+  name: z.string().min(1).max(40).optional(),
+  keywords: z.string().max(500).optional(),
+});
 const dayOfMonth = z.number().int().min(1).max(31);
 const recurringBody = z.object({
   kind,
@@ -155,6 +165,20 @@ export async function handleApi(request: Request, db: Db): Promise<Response> {
 
     if (path === "/api/categories" && method === "GET") {
       return json(await listCategories(db, userId));
+    }
+    if (path === "/api/categories" && method === "POST") {
+      const body = categoryBody.safeParse(await readJson(request));
+      if (!body.success) return error(400, "ข้อมูลไม่ถูกต้อง");
+      return json(await createCategory(db, userId, body.data), 201);
+    }
+    const categoryMatch = path.match(/^\/api\/categories\/([^/]+)$/);
+    if (categoryMatch && method === "PATCH") {
+      const body = categoryPatch.safeParse(await readJson(request));
+      if (!body.success) return error(400, "ข้อมูลไม่ถูกต้อง");
+      return json(await updateCategory(db, userId, decodeURIComponent(categoryMatch[1]), body.data));
+    }
+    if (categoryMatch && method === "DELETE") {
+      return json(await deleteCategory(db, userId, decodeURIComponent(categoryMatch[1])));
     }
 
     // ไฟล์สำรองทั้งก้อน (หมวด รายการรวมที่ลบแล้ว งบ) — ดาวน์โหลด ไม่แคช

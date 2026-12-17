@@ -2,6 +2,12 @@
 
 export type Kind = "income" | "expense";
 
+/** หมวดสำรองของแต่ละประเภท ลบไม่ได้ และใช้รับรายการตอนลบหมวดอื่น */
+export const FALLBACK_CATEGORY_NAME: Record<Kind, string> = {
+  expense: "อื่นๆ",
+  income: "รายรับอื่นๆ",
+};
+
 export interface CategorySeed {
   name: string;
   kind: Kind;
@@ -38,7 +44,7 @@ export const DEFAULT_CATEGORIES: CategorySeed[] = [
     name: "บิล/ค่าน้ำไฟ",
     kind: "expense",
     icon: "receipt",
-    keywords: ["ค่าไฟ", "ค่าน้ำ", "ค่าเน็ต", "อินเทอร์เน็ต", "ค่าโทรศัพท์", "ค่าเช่า", "ค่าห้อง", "บิล", "ประกัน", "ผ่อน"],
+    keywords: ["ค่าไฟ", "ค่าน้ำ", "ค่าเน็ต", "อินเทอร์เน็ต", "ค่าโทรศัพท์", "ค่าเช่า", "ค่าห้อง", "บิล", "ประกัน", "ผ่อน", "ค่าบ้าน", "ค่ามือถือ", "อินเตอร์เน็ต"],
   },
   {
     name: "บันเทิง",
@@ -51,6 +57,24 @@ export const DEFAULT_CATEGORIES: CategorySeed[] = [
     kind: "expense",
     icon: "heart-pulse",
     keywords: ["ยา", "หมอ", "คลินิก", "โรงพยาบาล", "ฟิตเนส", "ยิม", "หาหมอ", "ทำฟัน"],
+  },
+  {
+    name: "หนี้/ให้ยืม",
+    kind: "expense",
+    icon: "hand-coins",
+    keywords: ["หนี้", "จ่ายหนี้", "คืนหนี้", "ยืม", "ให้ยืม"],
+  },
+  {
+    name: "AI/ซอฟต์แวร์",
+    kind: "expense",
+    icon: "bot",
+    keywords: ["ai", "chatgpt", "claude", "grok", "cursor", "opencode", "openai", "ซอฟต์แวร์", "subscription"],
+  },
+  {
+    name: "ครอบครัว/ให้คนอื่น",
+    kind: "expense",
+    icon: "users",
+    keywords: ["แม่", "พ่อ", "ม้ะ", "ป๊า", "ครอบครัว", "ให้แม่", "ให้พ่อ"],
   },
   { name: "อื่นๆ", kind: "expense", icon: "circle-ellipsis", keywords: [] },
   {
@@ -95,6 +119,6 @@ export function guessCategory<T extends CategoryLike>(note: string, kind: Kind, 
     }
   }
   if (best) return best.cat;
-  const fallbackName = kind === "income" ? "รายรับอื่นๆ" : "อื่นๆ";
+  const fallbackName = FALLBACK_CATEGORY_NAME[kind];
   return categories.find((c) => c.kind === kind && c.name === fallbackName) ?? categories.find((c) => c.kind === kind);
 }
