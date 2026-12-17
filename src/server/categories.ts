@@ -68,7 +68,7 @@ export const DEFAULT_CATEGORIES: CategorySeed[] = [
     name: "AI/ซอฟต์แวร์",
     kind: "expense",
     icon: "bot",
-    keywords: ["ai", "chatgpt", "claude", "grok", "cursor", "opencode", "openai", "ซอฟต์แวร์", "subscription"],
+    keywords: ["ai", "chatgpt", "grok", "cursor", "opencode", "openai", "ซอฟต์แวร์", "subscription"],
   },
   {
     name: "ครอบครัว/ให้คนอื่น",
